@@ -59,7 +59,11 @@ mkdir -p "$OUT"
 cp pkg/df_bg.opt.wasm "$OUT/df_bg.wasm"
 cp pkg/df.js "$OUT/df.js"
 cp pkg/df.d.ts "$OUT/df.d.ts"
-cp "$WORK/df/models/DeepFilterNet3_onnx.tar.gz" "$OUT/DeepFilterNet3_onnx.tar.gz"
+# The model is a .tar.gz, but servers such as sirv (used by the Docker image)
+# treat a .gz file as a pre-compressed copy and send it with
+# Content-Encoding: gzip, so the browser would hand us the decompressed tar.
+# A neutral extension keeps the bytes as they are.
+cp "$WORK/df/models/DeepFilterNet3_onnx.tar.gz" "$OUT/DeepFilterNet3_onnx.model"
 cp "$WORK/df/LICENSE-MIT" "$OUT/LICENSE-MIT"
 cp "$WORK/df/LICENSE-APACHE" "$OUT/LICENSE-APACHE"
 echo "$DF_REPO@$(git -C "$WORK/df" rev-parse HEAD)" > "$OUT/VERSION"
