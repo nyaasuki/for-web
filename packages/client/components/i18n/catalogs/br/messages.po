@@ -510,6 +510,10 @@ msgstr ""
 msgid "An internal error occurred. ({0})"
 msgstr ""
 
+#: src/Interface.tsx
+msgid "An update was downloaded and is ready to install."
+msgstr ""
+
 #: components/app/interface/settings/user/Sync.tsx
 #: components/app/interface/settings/UserSettings.tsx
 msgid "Appearance"
@@ -916,6 +920,10 @@ msgstr ""
 
 #: components/ui/components/utils/Spoiler.tsx
 msgid "Click to show spoiler"
+msgstr ""
+
+#: components/app/interface/settings/user/_AccountCard.tsx
+msgid "Click to update to the latest version"
 msgstr ""
 
 #: components/app/interface/settings/UserSettings.tsx
@@ -1999,6 +2007,14 @@ msgstr ""
 msgid "High Contrast"
 msgstr ""
 
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "High quality"
+msgstr ""
+
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "High quality (DeepFilterNet)"
+msgstr ""
+
 #: components/app/interface/settings/server/roles/ServerRoleEditor.tsx
 msgid "Hoist Role"
 msgstr ""
@@ -2049,6 +2065,10 @@ msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceInputOptions.tsx
 msgid "Input Volume"
+msgstr ""
+
+#: src/Interface.tsx
+msgid "Install update"
 msgstr ""
 
 #: components/app/interface/settings/user/Native.tsx
@@ -2823,6 +2843,10 @@ msgstr ""
 
 #: components/modal/modals/ReportContent.tsx
 msgid "Please select a reason"
+msgstr ""
+
+#: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
+msgid "Powered by DeepFilterNet. Removes more noise, uses more CPU"
 msgstr ""
 
 #: components/app/interface/settings/user/voice/VoiceProcessingOptions.tsx
@@ -3970,6 +3994,14 @@ msgstr ""
 #: components/app/menus/ServerContextMenu.tsx
 #: components/app/menus/shared/NotificationContextMenu.tsx
 msgid "Until I turn it back on"
+msgstr ""
+
+#: components/app/interface/settings/user/_AccountCard.tsx
+msgid "Update available"
+msgstr ""
+
+#: components/app/interface/desktop/Titlebar.tsx
+msgid "Update available, click to reload"
 msgstr ""
 
 #: components/app/interface/settings/channel/permissions/ChannelPermissionsEditor.tsx

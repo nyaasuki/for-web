@@ -26,6 +26,15 @@ export function VoiceProcessingOptions() {
               description: <Trans>Powered by RNNoise</Trans>,
               shortDesc: <Trans>Enhanced (RNNoise)</Trans>,
             },
+            deepfilter: {
+              title: <Trans>High quality</Trans>,
+              description: (
+                <Trans>
+                  Powered by DeepFilterNet. Removes more noise, uses more CPU
+                </Trans>
+              ),
+              shortDesc: <Trans>High quality (DeepFilterNet)</Trans>,
+            },
           }}
           value={voice.noiseSupression}
           onUpdate={(ns) => (voice.noiseSupression = ns)}

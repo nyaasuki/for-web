@@ -3,7 +3,17 @@ import { RNNoiseNode } from "livekit-rnnoise-processor";
 import { createEffect, createRoot, on } from "solid-js";
 
 import { CONFIGURATION } from "@revolt/common";
-import { Voice } from "@revolt/state/stores/Voice";
+import { NoiseSuppresionState, Voice } from "@revolt/state/stores/Voice";
+
+import { DeepFilterNode } from "./deepfilter";
+
+/**
+ * Noise suppression modes that run inside this processor
+ */
+const PROCESSED_MODES: (NoiseSuppresionState | undefined)[] = [
+  "enhanced",
+  "deepfilter",
+];
 
 export class VoiceProcessor implements TrackProcessor<
   Track.Kind.Audio,
@@ -15,7 +25,11 @@ export class VoiceProcessor implements TrackProcessor<
   private audioContext?: AudioContext;
   private settings: Voice;
 
-  private noiseSuppressionNode?: RNNoiseNode;
+  private noiseSuppressionNode?: RNNoiseNode | DeepFilterNode;
+  /**
+   * Bumped on every rebuild so a slow DeepFilterNet load can tell it is stale
+   */
+  private generation = 0;
   private sourceNode?: MediaStreamAudioSourceNode;
   private highpassNode?: BiquadFilterNode;
   private compressorNode?: DynamicsCompressorNode;
@@ -39,12 +53,12 @@ export class VoiceProcessor implements TrackProcessor<
         on(
           () => this.getSettings().noiseSupression,
           (newNoiseSuppresion, oldNoiseSuppression) => {
-            // Only rebuild if noise supression has changed from enhanced to something else or vice versa
+            // Only rebuild if we move to or from a mode this processor runs
             if (
               oldNoiseSuppression &&
               oldNoiseSuppression !== newNoiseSuppresion &&
-              (newNoiseSuppresion === "enhanced" ||
-                oldNoiseSuppression === "enhanced")
+              (PROCESSED_MODES.includes(newNoiseSuppresion) ||
+                PROCESSED_MODES.includes(oldNoiseSuppression))
             ) {
               this.rebuild();
             }
@@ -68,7 +82,9 @@ export class VoiceProcessor implements TrackProcessor<
   }
 
   private rebuild() {
-    this.updateNoiseSuppression(this.audioContext!);
+    if (this.audioContext && this.sourceNode) {
+      void this.updateNoiseSuppression(this.audioContext);
+    }
   }
 
   async init(opts: AudioProcessorOptions): Promise<void> {
@@ -90,22 +106,62 @@ export class VoiceProcessor implements TrackProcessor<
     return this.teardown();
   }
 
-  private updateNoiseSuppression(context: AudioContext) {
-    if (this.noiseSuppressionNode) {
-      this.compressorNode?.disconnect();
-      this.noiseSuppressionNode.disconnect();
-      this.highpassNode?.disconnect();
-      this.sourceNode?.disconnect();
+  /**
+   * Create the noise suppression node for the current setting
+   */
+  private async createNoiseSuppressionNode(
+    context: AudioContext,
+  ): Promise<RNNoiseNode | DeepFilterNode | undefined> {
+    switch (this.settings.noiseSupression) {
+      case "deepfilter": {
+        let node: DeepFilterNode | undefined;
+        try {
+          node = await DeepFilterNode.create(context);
+          await node.ready;
+          return node;
+        } catch (error) {
+          node?.disconnect();
+          console.error(
+            "DeepFilterNet failed to start, falling back to RNNoise",
+            error,
+          );
+          return new RNNoiseNode(context);
+        }
+      }
+      case "enhanced":
+        return new RNNoiseNode(context);
+      default:
+        return undefined;
+    }
+  }
+
+  private async updateNoiseSuppression(context: AudioContext) {
+    const generation = ++this.generation;
+    const noiseSuppressionNode = await this.createNoiseSuppressionNode(context);
+
+    // Settings changed or the processor was torn down while we were loading
+    if (generation !== this.generation || !this.sourceNode || !this.gainNode) {
+      noiseSuppressionNode?.disconnect();
+      return;
     }
 
-    if (this.settings.noiseSupression === "enhanced") {
+    // Swap the chain only now, so audio keeps flowing while a model loads
+    this.sourceNode.disconnect();
+    this.highpassNode?.disconnect();
+    this.noiseSuppressionNode?.disconnect();
+    this.compressorNode?.disconnect();
+    this.highpassNode = undefined;
+    this.noiseSuppressionNode = undefined;
+    this.compressorNode = undefined;
+
+    if (noiseSuppressionNode) {
       // Create a new highpass filter
       this.highpassNode = context.createBiquadFilter();
       this.highpassNode.type = "highpass";
       this.highpassNode.frequency.value = 50;
       this.highpassNode.Q.value = Math.SQRT1_2;
 
-      this.noiseSuppressionNode = new RNNoiseNode(this.audioContext!);
+      this.noiseSuppressionNode = noiseSuppressionNode;
       this.highpassNode.connect(this.noiseSuppressionNode);
 
       // Create a new dynamics compressor
@@ -118,15 +174,12 @@ export class VoiceProcessor implements TrackProcessor<
       this.noiseSuppressionNode.connect(this.compressorNode);
 
       // Connect the compressor to the output gain
-      this.compressorNode.connect(this.gainNode!);
+      this.compressorNode.connect(this.gainNode);
       // Lastly, connect the source to the highpass node to complete loop
-      this.sourceNode!.connect(this.highpassNode);
+      this.sourceNode.connect(this.highpassNode);
     } else {
-      // Bypass noise suppression and remove all unused nodes
-      this.compressorNode = undefined;
-      this.noiseSuppressionNode = undefined;
-      this.highpassNode = undefined;
-      this.sourceNode!.connect(this.gainNode!);
+      // Bypass noise suppression
+      this.sourceNode.connect(this.gainNode);
     }
   }
 
@@ -151,15 +204,20 @@ export class VoiceProcessor implements TrackProcessor<
     this.gainNode = context.createGain();
     this.gainNode.gain.value = this.settings.inputVolume;
 
-    this.updateNoiseSuppression(context);
-
     // Create the destination node, connect the gain node and send it off to livekit
     this.destinationNode = context.createMediaStreamDestination();
     this.gainNode.connect(this.destinationNode);
     this.processedTrack = this.destinationNode.stream.getAudioTracks()[0];
+
+    // Pass audio through until noise suppression is ready, as the
+    // DeepFilterNet model can take a moment to download the first time
+    this.sourceNode.connect(this.gainNode);
+    void this.updateNoiseSuppression(context);
   }
 
   private async teardown() {
+    // invalidate any noise suppression still loading
+    this.generation++;
     this.sourceNode?.disconnect();
     this.highpassNode?.disconnect();
     this.noiseSuppressionNode?.disconnect();
