@@ -85,7 +85,7 @@ export class Voice extends AbstractStore<"voice", TypeVoice> {
   default(): TypeVoice {
     return {
       echoCancellation: true,
-      noiseSupression: "enhanced",
+      noiseSupression: "deepfilter",
       autoGainControl: true,
       screenShareQuality: "low",
       screenShareQualityAsk: true,
