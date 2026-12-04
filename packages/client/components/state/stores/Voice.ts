@@ -3,14 +3,20 @@ import { State } from "..";
 import { AbstractStore } from ".";
 
 /**
- * Possible noise suppresion states. Browser is browser noise suppresion and enhanced is machine learning suppression via RNNoise.
+ * Possible noise suppresion states. Browser is browser noise suppresion, enhanced is machine learning suppression via RNNoise
+ * and deepfilter is machine learning suppression via DeepFilterNet3.
  */
-export type NoiseSuppresionState = "disabled" | "browser" | "enhanced";
+export type NoiseSuppresionState =
+  | "disabled"
+  | "browser"
+  | "enhanced"
+  | "deepfilter";
 
 const NoiseSuppresionStates: NoiseSuppresionState[] = [
   "disabled",
   "browser",
   "enhanced",
+  "deepfilter",
 ];
 
 /**
@@ -79,7 +85,7 @@ export class Voice extends AbstractStore<"voice", TypeVoice> {
   default(): TypeVoice {
     return {
       echoCancellation: true,
-      noiseSupression: "enhanced",
+      noiseSupression: "deepfilter",
       autoGainControl: true,
       screenShareQuality: "low",
       screenShareQualityAsk: true,

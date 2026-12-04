@@ -42,6 +42,14 @@ declare global {
       ): void;
       screenPickerCallback(idx: number, audio: boolean): void;
       isWayland?(): Promise<boolean>;
+      /**
+       * DeepFilterNet files bundled with the desktop app, if it ships them
+       */
+      deepFilterAssets?(): Promise<{
+        version: string;
+        wasmUrl: string;
+        modelUrl: string;
+      } | null>;
     };
 
     desktopConfig: {

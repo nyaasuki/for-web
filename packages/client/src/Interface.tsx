@@ -24,6 +24,7 @@ import {
   useBeforeLeave,
   useLocation,
 } from "@revolt/routing";
+import { preloadDeepFilter } from "@revolt/rtc/deepfilter";
 import { useState } from "@revolt/state";
 import { LAYOUT_SECTIONS } from "@revolt/state/stores/Layout";
 import { LoadingScreen, useSnackbar } from "@revolt/ui";
@@ -46,6 +47,30 @@ const Interface = (props: { children: JSX.Element }) => {
   const { openModal, modals, remove } = useModals();
   const { isLoggedIn, isSwapping, lifecycle } = useClientLifecycle();
   const { pathname } = useLocation();
+
+  // Fetch the DeepFilterNet model while idle, so noise suppression is ready
+  // as soon as the user joins voice
+  createEffect(
+    on(
+      () => isLoggedIn() && state.voice.noiseSupression === "deepfilter",
+      (shouldPreload) => {
+        if (!shouldPreload) return;
+
+        const run = () =>
+          preloadDeepFilter().catch((error) =>
+            console.warn("Could not preload DeepFilterNet", error),
+          );
+
+        if ("requestIdleCallback" in window) {
+          const handle = requestIdleCallback(run, { timeout: 30_000 });
+          onCleanup(() => cancelIdleCallback(handle));
+        } else {
+          const handle = setTimeout(run, 5_000);
+          onCleanup(() => clearTimeout(handle));
+        }
+      },
+    ),
+  );
 
   useBeforeLeave((e) => {
     if (!e.defaultPrevented) {
