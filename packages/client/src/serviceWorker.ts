@@ -18,7 +18,7 @@ cleanupOutdatedCaches();
 const DEEPFILTER_CACHE = "stoat-deepfilter";
 const DEEPFILTER_ASSETS = [
   /\/df_bg-[\w-]+\.wasm$/,
-  /\/DeepFilterNet3_onnx\.tar-[\w-]+\.gz$/,
+  /\/DeepFilterNet3_onnx-[\w-]+\.model$/,
 ];
 
 self.addEventListener("fetch", (event) => {

@@ -1,4 +1,4 @@
-import modelUrl from "./assets/DeepFilterNet3_onnx.tar.gz?url";
+import modelUrl from "./assets/DeepFilterNet3_onnx.model?url";
 import wasmUrl from "./assets/df_bg.wasm?url";
 import ASSETS_VERSION from "./assets/VERSION?raw";
 import workletUrl from "./worklet.ts?worker&url";
