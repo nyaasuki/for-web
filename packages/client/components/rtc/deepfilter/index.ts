@@ -1,5 +1,6 @@
 import modelUrl from "./assets/DeepFilterNet3_onnx.tar.gz?url";
 import wasmUrl from "./assets/df_bg.wasm?url";
+import ASSETS_VERSION from "./assets/VERSION?raw";
 import workletUrl from "./worklet.ts?worker&url";
 
 import type {
@@ -32,26 +33,92 @@ async function fetchBytes(url: string) {
   return response.arrayBuffer();
 }
 
+async function compile(url: string) {
+  if (WebAssembly.compileStreaming) {
+    try {
+      return await WebAssembly.compileStreaming(fetch(url));
+    } catch {
+      // wrong content type, or streaming unsupported: fall through
+    }
+  }
+  return WebAssembly.compile(await fetchBytes(url));
+}
+
 /**
- * Download and compile the module and model once per page
+ * Files bundled with the desktop app, when they match this build
+ */
+async function bundledAssetUrls() {
+  try {
+    const bundled = await window.native?.deepFilterAssets?.();
+    if (bundled && bundled.version.trim() === ASSETS_VERSION.trim()) {
+      return bundled;
+    }
+  } catch (error) {
+    console.warn("Could not read bundled DeepFilterNet files", error);
+  }
+  return null;
+}
+
+async function loadFrom(urls: { wasmUrl: string; modelUrl: string }) {
+  const [wasmModule, modelBytes] = await Promise.all([
+    compile(urls.wasmUrl),
+    fetchBytes(urls.modelUrl),
+  ]);
+  return { wasmModule, modelBytes };
+}
+
+/**
+ * Compile the module and fetch the model once per page, preferring the
+ * copies bundled with the desktop app and falling back to the network
  */
 function loadAssets() {
-  assets ??= Promise.all([
-    WebAssembly.compileStreaming
-      ? WebAssembly.compileStreaming(fetch(wasmUrl)).catch(async () =>
-          WebAssembly.compile(await fetchBytes(wasmUrl)),
-        )
-      : fetchBytes(wasmUrl).then((bytes) => WebAssembly.compile(bytes)),
-    fetchBytes(modelUrl),
-  ])
-    .then(([wasmModule, modelBytes]) => ({ wasmModule, modelBytes }))
-    .catch((error) => {
-      // allow a retry on the next call
-      assets = undefined;
-      throw error;
-    });
+  assets ??= (async () => {
+    const bundled = await bundledAssetUrls();
+    if (bundled) {
+      try {
+        return await loadFrom(bundled);
+      } catch (error) {
+        console.warn("Bundled DeepFilterNet files failed to load", error);
+      }
+    }
+    return loadFrom({ wasmUrl, modelUrl });
+  })().catch((error) => {
+    // allow a retry on the next call
+    assets = undefined;
+    throw error;
+  });
 
   return assets;
+}
+
+let warmed: Promise<void> | undefined;
+
+/**
+ * Download the module and model in the background so they are already in
+ * the browser (and service worker) cache when the user joins voice.
+ *
+ * Only warms the cache; nothing is compiled or kept in memory.
+ */
+export function preloadDeepFilter() {
+  warmed ??= (async () => {
+    // nothing to download when the desktop app ships the files
+    if (await bundledAssetUrls()) return;
+
+    await Promise.all(
+      [wasmUrl, modelUrl].map((url) =>
+        fetch(url, { priority: "low" } as RequestInit).then((response) => {
+          if (!response.ok) throw new Error(`${url}: ${response.status}`);
+          return response.arrayBuffer();
+        }),
+      ),
+    );
+  })().catch((error) => {
+    // allow a retry later
+    warmed = undefined;
+    throw error;
+  });
+
+  return warmed;
 }
 
 /**
