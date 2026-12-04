@@ -22,6 +22,9 @@ export function useNotifications() {
   const { showError } = useModals();
 
   const supportsNotification = "Notification" in window;
+  // Desktop shells (Electron's and WebView2) have no push service, and the
+  // app notifies while running anyway, so push is never offered there
+  const isDesktop = !!window.native;
 
   const onDeny = async (showModal?: boolean) => {
     settings.resetNotificationsState("denied");
@@ -72,14 +75,15 @@ export function useNotifications() {
       if (supportsNotification) {
         if ((await Notification.requestPermission()) === "granted") {
           settings.desktopNotificationsState = "allowed";
-          await enablePushSubscription();
+          if (!isDesktop) await enablePushSubscription();
         } else {
           await onDeny();
         }
-      } else {
+      } else if (!isDesktop) {
         await enablePushSubscription();
       }
     } else if (
+      !isDesktop &&
       settings.pushNotificationsState === "allowed" &&
       !(await getPushWorker(getClient()))
     ) {
