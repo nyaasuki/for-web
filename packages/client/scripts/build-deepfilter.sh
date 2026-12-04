@@ -32,6 +32,19 @@ p = pathlib.Path("Cargo.toml")
 s = p.read_text()
 s = re.sub(r'(wasm = \[[^\]]*?)\n\s*"default-model",', r'\1', s, count=1, flags=re.S)
 p.write_text(s)
+
+# The wasm bindings create the model with RuntimeParams::default_with_ch(),
+# whose local SNR thresholds (-10 / 30 / 20 dB) are stricter than the ones
+# the reference `deep-filter` CLI uses (-15 / 35 / 35 dB). With -10 dB,
+# frames where speech sits under loud noise are treated as pure noise and
+# muted, which cut SI-SDR on the 0 dB test sample from 19.5 to 6.9 dB.
+# Use the CLI's thresholds.
+p = pathlib.Path("src/wasm.rs")
+s = p.read_text()
+old = "RuntimeParams::default_with_ch(channels).with_atten_lim(atten_lim)"
+assert old in s, "wasm.rs changed upstream; revisit the threshold patch"
+s = s.replace(old, old + ".with_thresholds(-15., 35., 35.)")
+p.write_text(s)
 PY
 
 RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+simd128" \
