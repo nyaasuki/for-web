@@ -1,0 +1,61 @@
+# 联测用：只存在于测试分支，不进 main
+# 推送到本分支就构建 amd64 镜像并推到 ghcr.io/nyaasuki/stoat-for-web:<分支名>-<短sha>
+# 同时导出 docker save 压缩包作为 Artifact，作为 ghcr 拉不动时的备用传输方式
+name: Web test build
+
+on:
+  push:
+    branches:
+      - "claude/project-thread-2stpjb"
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compute tag
+        id: tag
+        run: |
+          branch="${GITHUB_REF_NAME//\//-}"
+          echo "tag=${branch}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          load: true
+          tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Export image tarball
+        run: docker save "${IMAGE}:${{ steps.tag.outputs.tag }}" | gzip > stoat-for-web.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stoat-for-web-${{ steps.tag.outputs.tag }}
+          path: stoat-for-web.tar.gz
+          retention-days: 7
+
+      - name: Summary
+        run: echo "镜像：${IMAGE}:${{ steps.tag.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"
