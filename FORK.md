@@ -12,6 +12,8 @@
 | `custom` | 我们自己的版本：上游 + 下面列出的改动。所有改动都提 PR 到这里，镜像从这里构建 |
 | `claude/*`、`feat/*` 等 | 临时开发分支，合并进 `custom` 后可以删除 |
 
+`main` 上有规则集「protect main」：禁止强制推送和删除（同步上游是快进，不受影响）。`custom` 不设限制。
+
 开 PR 时注意：GitHub 网页上在 fork 里新建 PR，base 默认会指向上游 `stoatchat/for-web`，要手动改成 `nyaasuki/for-web` 的 `custom`。
 
 ## 相比上游的改动
@@ -34,7 +36,7 @@
 - 向 `custom` 提 PR：只构建不推送，用来提前发现构建失败。
 - 也可以在 Actions 页面手动运行。
 
-注意：上游自带的 `docker-build.yml`、`canary-release.yml`、`release-please.yml` 等在 `main` 有推送时也会在 fork 里触发（同步上游时就会）。其中 `docker-build.yml` 会往同一个 `ghcr.io/nyaasuki/for-web` 推 `main` 和 `<7 位提交>` 标签（纯上游内容，不要拿来部署），另外两个缺少上游的密钥会失败。不需要的话可以在仓库 Actions 页面把它们 Disable。
+上游自带的发布类流程（`docker-build.yml`、`docker-pr-build.yml`、`canary-release.yml`、`release-please.yml`、`production-release.yml`、`release-webhook.yml`、`book.yml`、`feature_matrix.yml`、`renovate.yml`）已在仓库 Actions 页面 Disable，因为它们在 fork 里要么缺上游密钥会失败，要么会往 `ghcr.io/nyaasuki/for-web` 推纯上游镜像。保留启用的：`Fork image`、`Build & Test`、`Lint PR`、`Git Town`。上游以后新增的 workflow 会默认启用，同步后看一眼 Actions 页面。
 
 ## 同步上游的步骤
 
