@@ -34,6 +34,11 @@ import Bluesky from "./flows/bluesky.svg?component-solid";
 import GitHub from "./flows/github.svg?component-solid";
 
 const root = css({
+  // column, so the page takes what the desktop title bar leaves
+  // instead of overflowing by its height
+  display: "flex",
+  flexDirection: "column",
+  "& > *": { flexShrink: 0 },
   width: "100%",
   height: "100%",
   minHeight: 0,
@@ -47,6 +52,8 @@ const Page = styled("main", {
     display: "grid",
     gridTemplateColumns: "minmax(420px, 0.92fr) minmax(500px, 1.08fr)",
     gap: "clamp(18px, 3vw, 48px)",
+    flexGrow: 1,
+    flexBasis: 0,
     width: "100%",
     height: "100%",
     minHeight: "620px",
@@ -60,6 +67,8 @@ const Page = styled("main", {
 
     "@media (max-width: 900px)": {
       display: "block",
+      flexGrow: 0,
+      flexBasis: "auto",
       height: "auto",
       minHeight: "calc(100% - 32px)",
       padding: 0,
