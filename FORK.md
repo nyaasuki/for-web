@@ -16,11 +16,13 @@
 
 ## 相比上游的改动
 
+（这些改动最初在已删除的旧仓库 `nyaasuki/stoat-for-web` 里以 PR 合入，提交历史都保留在 `custom` 里。）
+
 | 改动 | 说明 |
 | --- | --- |
-| DeepFilterNet3 降噪 | 语音新增 DeepFilterNet 降噪并设为默认；模型和 wasm 预加载、缓存；SNR 阈值按参考实现；模型文件不带 `.gz` 扩展名，避免被服务器二次解压（PR #1、#3） |
-| 登录页标题栏 | 桌面端标题栏不再把登录页撑出滚动条（PR #2） |
-| 桌面端不订阅推送 | 在 Tauri 桌面端里不注册 Web Push，改用系统原生通知（PR #4） |
+| DeepFilterNet3 降噪 | 语音新增 DeepFilterNet 降噪并设为默认；模型和 wasm 预加载、缓存；SNR 阈值按参考实现；模型文件不带 `.gz` 扩展名，避免被服务器二次解压 |
+| 登录页标题栏 | 桌面端标题栏不再把登录页撑出滚动条 |
+| 桌面端不订阅推送 | 在 Tauri 桌面端里不注册 Web Push，改用系统原生通知 |
 | 镜像构建 | `.github/workflows/fork-image.yml`，见下文 |
 
 ## 镜像构建
