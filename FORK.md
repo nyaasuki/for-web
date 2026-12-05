@@ -25,6 +25,7 @@
 | DeepFilterNet3 降噪 | 语音新增 DeepFilterNet 降噪并设为默认；模型和 wasm 预加载、缓存；SNR 阈值按参考实现；模型文件不带 `.gz` 扩展名，避免被服务器二次解压 |
 | 登录页标题栏 | 桌面端标题栏不再把登录页撑出滚动条 |
 | 桌面端不订阅推送 | 在 Tauri 桌面端里不注册 Web Push，改用系统原生通知 |
+| 马林巴提示音 | `packages/client/scripts/assets_fallback/sounds/` 里的 14 个提示音换成自己做的马林巴音色（文件名不变）。品牌素材子模块拉不到，构建一直用 fallback，所以换这里就生效 |
 | 镜像构建 | `.github/workflows/fork-image.yml`，见下文 |
 
 ## 镜像构建
