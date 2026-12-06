@@ -30,7 +30,7 @@ export default function FlowReset() {
       captcha,
     });
 
-    setFlowCheckEmail(email);
+    setFlowCheckEmail(email, "reset");
     navigate("/login/check", { replace: true });
   }
 

@@ -1722,9 +1722,6 @@ msgstr "輸入目前的密碼。"
 msgid "Enter your current password..."
 msgstr ""
 
-#: components/auth/src/flows/FlowResend.tsx
-msgid "Enter your email and we'll send you a fresh link."
-msgstr ""
 
 #: components/auth/src/flows/Form.tsx
 msgid "Enter your invite code."
@@ -4522,3 +4519,41 @@ msgstr ""
 #: components/i18n/errors.tsx
 msgid "Your user has already been created? Try logging in again or refreshing the app."
 msgstr ""
+
+#. placeholder {email}: email
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "We've sent a 6-digit code to {email}. Enter it below to finish signing up. It's valid for 15 minutes."
+msgstr "驗證碼已經發到 {email}，6 位數字，15 分鐘內有效。填進來就能完成註冊。"
+
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "Enter verification code"
+msgstr "填寫驗證碼"
+
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "Verification code"
+msgstr "驗證碼"
+
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "Verify and continue"
+msgstr "驗證並登入"
+
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "Resend code"
+msgstr "重新發送"
+
+#. placeholder {left}: left
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "That code is wrong. {left} attempts left."
+msgstr "驗證碼不對，還可以再試 {left} 次"
+
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "This code has expired or was used up. Request a new one."
+msgstr "驗證碼已經作廢或過期了，點「重新發送」拿個新的"
+
+#: components/auth/src/flows/FlowCheck.tsx
+msgid "Couldn't verify the code, try again."
+msgstr "驗證失敗了，再試一次"
+
+#: components/auth/src/flows/FlowResend.tsx
+msgid "Enter your email and we'll send you a fresh code."
+msgstr "填寫註冊用的信箱，我們會發一個新的驗證碼過去。"
