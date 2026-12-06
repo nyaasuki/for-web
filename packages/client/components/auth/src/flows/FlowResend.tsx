@@ -38,7 +38,7 @@ export default function FlowResend() {
     <>
       <FlowTitle
         subtitle={
-          <Trans>Enter your email and we'll send you a fresh link.</Trans>
+          <Trans>Enter your email and we'll send you a fresh code.</Trans>
         }
       >
         <Trans>Resend verification</Trans>
