@@ -81,18 +81,50 @@ describe("presence expiry", () => {
     const stop = watchPresenceExpiry(f.client as never);
     f.client.emit("ready");
     await vi.advanceTimersByTimeAsync(10);
-    f.client.emit("userSettingsUpdate", "me", {
-      "presence-expiry": [
-        2,
-        JSON.stringify({ until: Date.now() + 3000, presence: "Busy" }),
-      ],
-    });
+    const rec = JSON.stringify({ until: Date.now() + 3000, presence: "Busy" });
+    await f.client.api.post("/sync/settings/set", { "presence-expiry": rec });
+    f.client.emit("userSettingsUpdate", "me", { "presence-expiry": [2, rec] });
     await vi.advanceTimersByTimeAsync(2000);
     expect(f.user.status.presence).toBe("Busy");
     await vi.advanceTimersByTimeAsync(2000);
-    expect(f.user.edit).toHaveBeenCalledWith({
-      status: { presence: "Online" },
+    expect(f.calls.some((c) => c.method === "PATCH")).toBe(true);
+    expect(f.user.status.presence).toBe("Online");
+    expect(f.stored()).toBe("{}");
+    stop();
+  });
+
+  it("checks the server before acting on a stale local copy", async () => {
+    // this device still holds the old 1 hour record (e.g. after sleep), but
+    // another device has since extended the duration
+    const f = fakeClient({
+      presence: "Busy",
+      record: { until: Date.now() + 8 * 3600_000, presence: "Busy" },
     });
+    const stop = watchPresenceExpiry(f.client as never);
+    f.client.emit("userSettingsUpdate", "me", {
+      "presence-expiry": [
+        1,
+        JSON.stringify({ until: Date.now() - 1000, presence: "Busy" }),
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(f.user.status.presence).toBe("Busy");
+    expect(f.calls.some((c) => c.method === "PATCH")).toBe(false);
+    expect(JSON.parse(f.stored()!).until).toBeGreaterThan(Date.now());
+    stop();
+  });
+
+  it("retries when switching back fails", async () => {
+    const f = fakeClient({
+      presence: "Busy",
+      record: { until: Date.now() - 1000, presence: "Busy" },
+    });
+    f.client.api.patch.mockRejectedValueOnce(new Error("429"));
+    const stop = watchPresenceExpiry(f.client as never);
+    f.client.emit("ready");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(f.user.status.presence).toBe("Busy");
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(f.user.status.presence).toBe("Online");
     stop();
   });

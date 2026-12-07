@@ -13,6 +13,7 @@ import { Client } from "@stoat/lib";
 
 const KEY = "presence-expiry";
 const TIMED = ["Idle", "Focus", "Busy", "Invisible"];
+const FETCH_RETRY = [2000, 5000, 15000];
 
 type Expiry = { until?: number; presence?: string };
 
@@ -53,26 +54,36 @@ async function clearExpiry(client: Client) {
 }
 
 /**
+ * Revert using the server's copy of everything, never a cached one: re-read
+ * the record and the current presence, switch back to Online only if the
+ * record has run out and the presence is still the one it was set for, and
+ * re-read once more right before clearing in case another device has just
+ * set a new duration.
+ * @returns the record as it now stands on the server
+ */
+async function expireNow(client: Client): Promise<Expiry> {
+  const e = await fetchExpiry(client);
+  if (!e.until || Date.now() < e.until) return e;
+  const me = (await client.api.get("/users/@me")) as {
+    status?: { presence?: string };
+  };
+  if ((me.status?.presence ?? "Online") === e.presence)
+    await client.api.patch("/users/@me", {
+      status: { presence: "Online" },
+    });
+  const again = await fetchExpiry(client);
+  if (again.until !== e.until) return again;
+  await clearExpiry(client);
+  return {};
+}
+
+/**
  * Before opening the WebSocket: if the duration ran out while no client was
  * open, switch back to Online first so nobody sees the stale status.
  * Gives up after 4 seconds; `watchPresenceExpiry` catches up once connected.
  */
 export async function expireBeforeConnect(client: Client) {
-  await within(
-    (async () => {
-      const e = await fetchExpiry(client);
-      if (!e.until || Date.now() < e.until) return;
-      const me = (await client.api.get("/users/@me")) as {
-        status?: { presence?: string };
-      };
-      if ((me.status?.presence ?? "Online") === e.presence)
-        await client.api.patch("/users/@me", {
-          status: { presence: "Online" },
-        });
-      await clearExpiry(client);
-    })(),
-    4000,
-  );
+  await within(expireNow(client), 4000);
 }
 
 /**
@@ -92,23 +103,28 @@ export function clearPresenceExpiry(client: Client) {
 export function watchPresenceExpiry(client: Client) {
   let record: Expiry = {};
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let pullTimer: ReturnType<typeof setTimeout> | undefined;
+  let failures = 0;
   let reverting = false;
+  let stopped = false;
 
   async function check() {
-    const e = record;
-    if (!e.until || !e.presence || Date.now() < e.until) return;
-    if (!client.user || !client.ready() || reverting) return;
+    // the local copy only decides *when* to look; the decision itself is
+    // made on fresh data from the server (the local one may be stale after
+    // sleep or a dropped connection)
+    if (!record.until || Date.now() < record.until) return;
+    if (!client.ready() || reverting || stopped) return;
     reverting = true;
+    clearTimeout(retry);
     try {
-      if ((client.user.status?.presence ?? "Online") === e.presence)
-        await client.user.edit({ status: { presence: "Online" } });
-      // another device may have set a new duration meanwhile
-      if (record.until === e.until) {
-        record = {};
-        await clearExpiry(client);
-      }
+      const now = await expireNow(client);
+      failures = 0;
+      if (!stopped) apply(now);
     } catch {
-      // try again on the next ready / focus
+      // rate limited or offline: try again shortly (focus / ready also retry)
+      if (!stopped && failures++ < 5)
+        retry = setTimeout(() => void check(), 30_000);
     } finally {
       reverting = false;
     }
@@ -125,11 +141,19 @@ export function watchPresenceExpiry(client: Client) {
     void check();
   }
 
-  const onReady = () => {
+  // re-read on every (re)connect: updates pushed while offline are lost
+  const pull = (tries = 0) => {
     fetchExpiry(client)
-      .then(apply)
-      .catch(() => {});
+      .then((e) => {
+        if (!stopped) apply(e);
+      })
+      .catch(() => {
+        // the server sometimes answers 429 right after connecting
+        if (!stopped && tries < FETCH_RETRY.length)
+          pullTimer = setTimeout(() => pull(tries + 1), FETCH_RETRY[tries]);
+      });
   };
+  const onReady = () => pull();
   const onSettings = (_id: string, u: Record<string, [number, string]>) => {
     if (u[KEY]) apply(parse(u[KEY][1]));
   };
@@ -144,7 +168,10 @@ export function watchPresenceExpiry(client: Client) {
   document.addEventListener("visibilitychange", onVisible);
 
   return () => {
+    stopped = true;
     clearTimeout(timer);
+    clearTimeout(retry);
+    clearTimeout(pullTimer);
     client.off("ready", onReady);
     client.off("userSettingsUpdate", onSettings);
     window.removeEventListener("focus", onFocus);
