@@ -222,17 +222,29 @@ export class User {
         permissions = UserPermission.Access;
     }
 
+    const sharesServerOrGroup =
+      !!this.#collection.client.channels.find(
+        (channel) =>
+          channel.type === "Group" && channel.recipientIds.has(this.id),
+      ) ||
+      !!this.#collection.client.serverMembers.find(
+        (member) => member.id.user === this.id,
+      );
+
     if (
+      sharesServerOrGroup ||
       this.#collection.client.channels.find(
         (channel) =>
-          (channel.type === "Group" || channel.type === "DirectMessage") &&
-          channel.recipientIds.has(this.id),
-      ) ||
-      this.#collection.client.serverMembers.find(
-        (member) => member.id.user === this.id,
+          channel.type === "DirectMessage" && channel.recipientIds.has(this.id),
       )
     ) {
-      if (this.#collection.client.user?.bot || this.bot) {
+      // Custom (nyaasuki): besides bots, anyone who shares a server or group
+      // may be messaged (matches the server; an old DM alone is not enough).
+      if (
+        this.#collection.client.user?.bot ||
+        this.bot ||
+        sharesServerOrGroup
+      ) {
         permissions |= UserPermission.SendMessage;
       }
 
