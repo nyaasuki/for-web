@@ -775,6 +775,7 @@ export async function handleEvent(
       break;
     }
     case "ServerDelete": {
+      client.mutualServerUsers.clear();
       const server = client.servers.getOrPartial(event.id);
       if (server) {
         // TODO: server should tell us if it's a leave or delete on our end
@@ -899,6 +900,13 @@ export async function handleEvent(
       break;
     }
     case "ServerMemberLeave": {
+      // Custom (nyaasuki): what we knew about shared servers may be stale now
+      if (event.user && event.user === client.user?.id) {
+        client.mutualServerUsers.clear();
+      } else if (event.user) {
+        client.mutualServerUsers.delete(event.user);
+      }
+
       if (event.user && event.user === client.user?.id) {
         handleEvent(
           client,

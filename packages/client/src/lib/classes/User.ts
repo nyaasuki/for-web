@@ -222,17 +222,30 @@ export class User {
         permissions = UserPermission.Access;
     }
 
+    const sharesServerOrGroup =
+      !!this.#collection.client.channels.find(
+        (channel) =>
+          channel.type === "Group" && channel.recipientIds.has(this.id),
+      ) ||
+      this.#collection.client.mutualServerUsers.has(this.id) ||
+      !!this.#collection.client.serverMembers.find(
+        (member) => member.id.user === this.id,
+      );
+
     if (
+      sharesServerOrGroup ||
       this.#collection.client.channels.find(
         (channel) =>
-          (channel.type === "Group" || channel.type === "DirectMessage") &&
-          channel.recipientIds.has(this.id),
-      ) ||
-      this.#collection.client.serverMembers.find(
-        (member) => member.id.user === this.id,
+          channel.type === "DirectMessage" && channel.recipientIds.has(this.id),
       )
     ) {
-      if (this.#collection.client.user?.bot || this.bot) {
+      // Custom (nyaasuki): besides bots, anyone who shares a server or group
+      // may be messaged (matches the server; an old DM alone is not enough).
+      if (
+        this.#collection.client.user?.bot ||
+        this.bot ||
+        sharesServerOrGroup
+      ) {
         permissions |= UserPermission.SendMessage;
       }
 
@@ -351,9 +364,16 @@ export class User {
    * @returns The mutual connections of the current user and a target user
    */
   async fetchMutual(): Promise<{ users: string[]; servers: string[] }> {
-    return await this.#collection.client.api.get(
+    const mutual = await this.#collection.client.api.get(
       `/users/${this.id as ""}/mutual`,
     );
+    // Custom (nyaasuki): remember whether we share a server (used by permission)
+    if (mutual.servers?.length) {
+      this.#collection.client.mutualServerUsers.add(this.id);
+    } else {
+      this.#collection.client.mutualServerUsers.delete(this.id);
+    }
+    return mutual;
   }
 
   /**
