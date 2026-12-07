@@ -78,6 +78,26 @@ export function MessageComposition(props: Props) {
   const isAlmostTooLong = () => messageLength() > maxMessageLength() - 200;
   const wayTooLong = () => messageLength() > maxMessageLength() + 9999;
 
+  // Custom (nyaasuki): in a DM with a non-friend, whether we may send depends on
+  // sharing a server, which the local member cache may not know yet; ask once
+  createEffect(
+    on(
+      () => props.channel.id,
+      () => {
+        const user = props.channel.recipient;
+        if (
+          props.channel.type === "DirectMessage" &&
+          user &&
+          !user.bot &&
+          ["None", "Incoming", "Outgoing"].includes(user.relationship) &&
+          !props.channel.havePermission("SendMessage")
+        ) {
+          user.fetchMutual().catch(() => {});
+        }
+      },
+    ),
+  );
+
   // Can the user upload files here?
   const canUploadFiles = createMemo(() => {
     return (

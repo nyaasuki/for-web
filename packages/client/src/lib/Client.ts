@@ -1,6 +1,7 @@
 import type { Accessor, Setter } from "solid-js";
 import { batch, createSignal } from "solid-js";
 
+import { ReactiveSet } from "@solid-primitives/set";
 import { AsyncEventEmitter } from "@vladfrangu/async_event_emitter";
 import type {
   DataLogin,
@@ -189,6 +190,12 @@ export class Client extends AsyncEventEmitter<Events> {
   readonly serverMembers;
   readonly sessions;
   readonly users;
+  /**
+   * Custom (nyaasuki): users the server told us (GET /users/:id/mutual) share a
+   * server with us. The local member cache only holds members we have looked
+   * at, so it alone cannot tell whether we may DM someone.
+   */
+  readonly mutualServerUsers = new ReactiveSet<string>();
 
   readonly api: API;
   readonly options: ClientOptions;

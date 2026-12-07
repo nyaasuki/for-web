@@ -227,6 +227,7 @@ export class User {
         (channel) =>
           channel.type === "Group" && channel.recipientIds.has(this.id),
       ) ||
+      this.#collection.client.mutualServerUsers.has(this.id) ||
       !!this.#collection.client.serverMembers.find(
         (member) => member.id.user === this.id,
       );
@@ -363,9 +364,16 @@ export class User {
    * @returns The mutual connections of the current user and a target user
    */
   async fetchMutual(): Promise<{ users: string[]; servers: string[] }> {
-    return await this.#collection.client.api.get(
+    const mutual = await this.#collection.client.api.get(
       `/users/${this.id as ""}/mutual`,
     );
+    // Custom (nyaasuki): remember whether we share a server (used by permission)
+    if (mutual.servers?.length) {
+      this.#collection.client.mutualServerUsers.add(this.id);
+    } else {
+      this.#collection.client.mutualServerUsers.delete(this.id);
+    }
+    return mutual;
   }
 
   /**
