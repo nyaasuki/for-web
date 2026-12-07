@@ -13,6 +13,7 @@ import { useSnackbar } from "@revolt/ui";
 
 import Instance from "../instance/Instance";
 import { killServiceWorkerSubscription } from "./NotificationsController";
+import { expireBeforeConnect, watchPresenceExpiry } from "./presenceExpiry";
 
 export enum State {
   Ready = "Ready",
@@ -109,6 +110,7 @@ class Lifecycle {
   #connectionFailures = 0;
   #permanentError: unknown | undefined;
   #retryTimeout: number | undefined;
+  #unwatchPresence: (() => void) | undefined;
   #nav;
 
   constructor(controller: ClientController) {
@@ -135,7 +137,9 @@ class Lifecycle {
   }
 
   private reset() {
+    this.#unwatchPresence?.();
     this.client = this.#controller.instance.newClient();
+    this.#unwatchPresence = watchPresenceExpiry(this.client);
 
     this.client.options.channelIsMuted = (ch) =>
       this.#controller.state.notifications.isMuted(ch);
@@ -172,7 +176,11 @@ class Lifecycle {
             if (noOnboard) return this.client.connect();
             const { onboarding } = await this.client.api.get("/onboard/hello");
             if (onboarding) this.transition({ type: TransitionType.NoUser });
-            else this.client.connect();
+            else {
+              // a presence duration that ran out while offline: back to Online before connecting
+              await expireBeforeConnect(this.client).catch(() => {});
+              this.client.connect();
+            }
           } catch (e) {
             //TODO Once we fix HTTP errors not being JSON, make sure this catches JSON 401 errors
             if (typeof e === "string" && e.includes("401")) {
