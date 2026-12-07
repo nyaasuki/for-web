@@ -13,6 +13,7 @@ import { useSnackbar } from "@revolt/ui";
 
 import Instance from "../instance/Instance";
 import { killServiceWorkerSubscription } from "./NotificationsController";
+import { expireBeforeConnect, watchPresenceExpiry } from "./presenceExpiry";
 
 export enum State {
   Ready = "Ready",
@@ -109,6 +110,7 @@ class Lifecycle {
   #connectionFailures = 0;
   #permanentError: unknown | undefined;
   #retryTimeout: number | undefined;
+  #unwatchPresence: (() => void) | undefined;
   #nav;
 
   constructor(controller: ClientController) {
@@ -135,7 +137,9 @@ class Lifecycle {
   }
 
   private reset() {
+    this.#unwatchPresence?.();
     this.client = this.#controller.instance.newClient();
+    this.#unwatchPresence = watchPresenceExpiry(this.client);
 
     this.client.options.channelIsMuted = (ch) =>
       this.#controller.state.notifications.isMuted(ch);
@@ -147,6 +151,20 @@ class Lifecycle {
     this.client.on("ready", this.onReady);
     this.client.on("policyChanges", this.onPolicyChanges);
     this.#setLoadedOnce(false);
+  }
+
+  /**
+   * First connection of a session: if a presence duration ran out while no
+   * client was open, switch back to Online before the socket goes up, so
+   * nobody sees the stale status (gives up after 4 seconds).
+   */
+  async #connectFresh() {
+    const client = this.client;
+    const state = this.state();
+    await expireBeforeConnect(client).catch(() => {});
+    // logged out, disposed or moved on meanwhile
+    if (this.client !== client || this.state() !== state) return;
+    client.connect();
   }
 
   #enter(nextState: State, noOnboard = false) {
@@ -169,10 +187,10 @@ class Lifecycle {
           try {
             //Wait for client to configure, then connect
             await this.client.initConfig();
-            if (noOnboard) return this.client.connect();
+            if (noOnboard) return this.#connectFresh();
             const { onboarding } = await this.client.api.get("/onboard/hello");
             if (onboarding) this.transition({ type: TransitionType.NoUser });
-            else this.client.connect();
+            else await this.#connectFresh();
           } catch (e) {
             //TODO Once we fix HTTP errors not being JSON, make sure this catches JSON 401 errors
             if (typeof e === "string" && e.includes("401")) {
@@ -184,7 +202,8 @@ class Lifecycle {
         })();
       case State.Connecting:
         this.#controller.initUserState();
-      // eslint-disable-next-line no-fallthrough
+        void this.#connectFresh();
+        break;
       case State.Reconnecting:
         this.client.connect();
         break;

@@ -23,6 +23,7 @@ import {
   ContextMenuItem,
 } from "@revolt/app/menus/ContextMenu";
 import { useClient, useUser } from "@revolt/client";
+import { clearPresenceExpiry } from "@revolt/client/presenceExpiry";
 import { useModals } from "@revolt/modal";
 import { useState } from "@revolt/state";
 import { Avatar, Column, Row, Symbol, Text, UserStatus } from "@revolt/ui";
@@ -92,7 +93,10 @@ export function UserMenu(props: Props) {
 
   const setPresence = (
     presence: (API.DataEditUser["status"] & {})["presence"],
-  ) => user()?.edit({ status: { presence } });
+  ) =>
+    user()
+      ?.edit({ status: { presence } })
+      .then(() => clearPresenceExpiry(client()));
 
   function copyId() {
     navigator.clipboard.writeText(user()!.id);
